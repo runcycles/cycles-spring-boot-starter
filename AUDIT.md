@@ -1,5 +1,9 @@
 # Cycles Protocol v0.1.25 — Client (Spring Boot Starter) Audit
 
+## 2026-12-06 — Dependabot dependency review
+
+PRs #150 and #151 align the Java client and its demo on Maven Flatten Plugin 1.10.1 for POM generation.
+
 ## 2026-11-22 — Dependabot dependency review
 
 PR #143 updated `actions/setup-java` in CI and publishing. The `d1374f8` pin matches upstream v6.3.0, and both workflows continue to select Temurin JDK 21.
