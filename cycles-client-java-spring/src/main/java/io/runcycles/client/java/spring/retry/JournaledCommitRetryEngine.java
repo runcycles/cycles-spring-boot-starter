@@ -48,6 +48,9 @@ import java.util.concurrent.TimeUnit;
  *       retained.</li>
  *   <li>other 4xx with a recognized {@link ErrorCode} — genuine rejection; journal
  *       entry discarded.</li>
+ *   <li>an error whose body could not be read ({@link CyclesResponse#isBodyUnreadable()}),
+ *       including 401/403 — transient, like a transport error (a 410 still flips to
+ *       event mode).</li>
  *   <li>4xx without a recognized code (codeless or {@code UNKNOWN}) — terminal for
  *       this run but the journal entry is retained: this client version cannot
  *       prove it is a genuine rejection, so the spend record must survive.</li>
@@ -308,6 +311,14 @@ public class JournaledCommitRetryEngine implements CommitRetryEngine, Disposable
         if (isRateLimited(pending, response)) {
             return false;
         }
+        if (isUnreadableNonExpiry(response)) {
+            // The status arrived but the body did not decode (proxy page, garbled or
+            // oversized body), so the outcome is unknown: retry like a transport
+            // failure instead of ending this run. A 410 still flips to event mode.
+            LOG.warn("Commit retry got HTTP {} with an unreadable body; retrying: reservationId={}, "
+                    + "attempt={}", response.getStatus(), pending.reservationId, pending.attempt);
+            return false;
+        }
         if (response.getStatus() == 401 || response.getStatus() == 403) {
             LOG.error("Commit retry got authentication failure (status={}); journal entry retained — "
                     + "fix credentials and restart to replay: reservationId={}",
@@ -360,6 +371,11 @@ public class JournaledCommitRetryEngine implements CommitRetryEngine, Disposable
         if (isRateLimited(pending, response)) {
             return false;
         }
+        if (response.isBodyUnreadable()) {
+            LOG.warn("Event fallback got HTTP {} with an unreadable body; retrying: reservationId={}, "
+                    + "attempt={}", response.getStatus(), pending.reservationId, pending.attempt);
+            return false;
+        }
         if (response.getStatus() == 401 || response.getStatus() == 403) {
             LOG.error("Event fallback got authentication failure (status={}); journal entry retained — "
                     + "fix credentials and restart to replay: reservationId={}",
@@ -384,6 +400,11 @@ public class JournaledCommitRetryEngine implements CommitRetryEngine, Disposable
         LOG.warn("Event fallback failed: reservationId={}, attempt={}, status={}",
                 pending.reservationId, pending.attempt, response.getStatus());
         return false;
+    }
+
+    /** An HTTP error whose body could not be read, other than a 410 (which means expired). */
+    private static boolean isUnreadableNonExpiry(CyclesResponse<Map<String, Object>> response) {
+        return response.isBodyUnreadable() && response.getStatus() != 410;
     }
 
     /** Detects 429 / LIMIT_EXCEEDED and stashes its Retry-After. Transient, never terminal. */

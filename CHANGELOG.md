@@ -4,6 +4,42 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 
+## [0.3.4] - 2026-12-09
+
+### Fixed
+
+- **Expired-commit fallback events send `overage_policy=ALLOW_IF_AVAILABLE`.**
+  When an `@Cycles` commit finds its reservation expired, the starter records
+  the spend with `POST /v1/events`. That body omitted the policy, relying on
+  the old spec default. Since cycles-protocol runtime 0.1.25.19 (cycles-server
+  0.1.25.64) an omitted policy inherits the budget's
+  `commit_overage_policy` or the tenant's `default_commit_overage_policy`, so a `REJECT` setting with insufficient funds
+  refused spend that had already happened. New fallback bodies now send the
+  policy explicitly. Fallback events already journaled by 0.3.3 or earlier
+  are replayed exactly as stored, so a same-key replay of an event that
+  already applied cannot become `409 IDEMPOTENCY_MISMATCH`.
+- **An error response whose body cannot be read keeps its HTTP status.**
+  `DefaultCyclesClient` reported a non-2xx response with a non-JSON, invalid
+  content type, malformed, or oversized (over the 256 KiB codec limit) body,
+  for example a proxy's HTML page on a `409`, as a transport error. Callers
+  then treated a budget denial as an unreachable server; with
+  `fail-open=true`, the Spring AI starter ran the call without a reservation.
+  Such responses now keep their status, with the body
+  `{"error": "UNKNOWN", "message": "HTTP <status> response body could not be decoded"}`
+  (`RESERVATION_EXPIRED` instead of `UNKNOWN` for a `410`, the only code the
+  protocol pairs with that status), and `CyclesResponse.isBodyUnreadable()`
+  returns `true`.
+  - A reservation `409` is still a denial.
+  - A commit is retried, as before: `UNKNOWN` is retryable, and the retry
+    engine treats an unreadable body (including a `401`/`403`) like a
+    transport failure for both commits and expired-commit events.
+  - A `410` with an unreadable body takes the `POST /v1/events` fallback
+    directly, in this starter and in Spring AI. The `@Cycles` lifecycle now
+    checks a raw `410` before the transient branch; `RESERVATION_EXPIRED` on a
+    `429` or `5xx` is still treated as transient.
+  - An undecodable 2xx body is still a transport error, so a fail-open caller
+    still proceeds without a reservation in that case.
+
 ## [0.3.3] - 2026-08-06
 
 ### Fixed

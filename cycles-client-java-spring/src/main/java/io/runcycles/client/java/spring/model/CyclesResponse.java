@@ -22,6 +22,7 @@ public class CyclesResponse<T> {
     private final Throwable transportException;
     private final Integer retryAfterMs;
     private final Long dateMs;
+    private final boolean bodyUnreadable;
 
     private CyclesResponse(int status,
                            T body,
@@ -30,6 +31,18 @@ public class CyclesResponse<T> {
                            Throwable transportException,
                            Integer retryAfterMs,
                            Long dateMs) {
+        this(status, body, errorMessage, transportError, transportException, retryAfterMs, dateMs, false);
+    }
+
+    private CyclesResponse(int status,
+                           T body,
+                           String errorMessage,
+                           boolean transportError,
+                           Throwable transportException,
+                           Integer retryAfterMs,
+                           Long dateMs,
+                           boolean bodyUnreadable) {
+        this.bodyUnreadable = bodyUnreadable;
         this.status = status;
         this.body = body;
         this.errorMessage = errorMessage;
@@ -91,6 +104,34 @@ public class CyclesResponse<T> {
      */
     public static <T> CyclesResponse<T> httpError(int status, String errorMessage, T body, Integer retryAfterMs) {
         return new CyclesResponse<>(status, body, errorMessage, false, null, retryAfterMs, null);
+    }
+
+    /**
+     * Creates an HTTP error response whose body could not be read; see
+     * {@link #isBodyUnreadable()}.
+     *
+     * @param status       the HTTP status code
+     * @param errorMessage the error message
+     * @param body         the stand-in error body
+     * @param retryAfterMs the {@code Retry-After} delay in milliseconds, or {@code null}
+     * @param <T>          the body type
+     * @return a new HTTP error response marked as having an unreadable body
+     */
+    public static <T> CyclesResponse<T> httpErrorUnreadableBody(int status, String errorMessage, T body,
+                                                                 Integer retryAfterMs) {
+        return new CyclesResponse<>(status, body, errorMessage, false, null, retryAfterMs, null, true);
+    }
+
+    /**
+     * Returns whether this is an HTTP error whose body could not be read (non-JSON,
+     * invalid content type, malformed or oversized). The status is the server's; the
+     * body is a client-built stand-in with error code {@code UNKNOWN}. Retry logic
+     * treats such responses as transient: the outcome of the request is not known.
+     *
+     * @return {@code true} if the error body was unreadable
+     */
+    public boolean isBodyUnreadable() {
+        return bodyUnreadable;
     }
 
     /**

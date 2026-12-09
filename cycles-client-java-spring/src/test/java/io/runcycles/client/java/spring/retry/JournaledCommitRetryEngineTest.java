@@ -197,6 +197,77 @@ class JournaledCommitRetryEngineTest {
         }
 
         @Test
+        void shouldKeepRetryingCommitOnUnreadable4xxBody() {
+            // A proxy page on a 409: status known, body unreadable. Outcome unknown, so
+            // retry within this run like a transport failure (not terminal like UNKNOWN).
+            when(client.commitReservation(eq("res-unread"), any(Object.class)))
+                    .thenReturn(CyclesResponse.httpErrorUnreadableBody(409, "HTTP 409 response body could not be decoded", Map.of("error", "UNKNOWN", "message", "HTTP 409 response body could not be decoded"), null))
+                    .thenReturn(CyclesResponse.success(200, Map.of("status", "COMMITTED",
+                            "charged", Map.of("unit", "USD_MICROCENTS", "amount", 100))));
+
+            JournaledCommitRetryEngine engine = new JournaledCommitRetryEngine(client, properties);
+            engine.schedule("res-unread", COMMIT_BODY, EVENT_FALLBACK, null);
+
+            await().atMost(3, TimeUnit.SECONDS)
+                    .untilAsserted(() -> verify(client, times(2)).commitReservation(eq("res-unread"), any(Object.class)));
+            await().atMost(3, TimeUnit.SECONDS)
+                    .untilAsserted(() -> assertThat(Files.exists(journalFile("res-unread"))).isFalse());
+            verify(client, never()).createEvent(any(Object.class));
+        }
+
+        @Test
+        void shouldKeepRetryingCommitOnUnreadable403Body() {
+            // A proxy's HTML 403: auth outcome unknown, so retry within the run rather
+            // than ending it (a readable 401/403 still ends the run, journal retained).
+            when(client.commitReservation(eq("res-unread-403"), any(Object.class)))
+                    .thenReturn(CyclesResponse.httpErrorUnreadableBody(403, "HTTP 403 response body could not be decoded",
+                            Map.of("error", "UNKNOWN", "message", "HTTP 403 response body could not be decoded"), null))
+                    .thenReturn(CyclesResponse.success(200, Map.of("status", "COMMITTED",
+                            "charged", Map.of("unit", "USD_MICROCENTS", "amount", 100))));
+
+            JournaledCommitRetryEngine engine = new JournaledCommitRetryEngine(client, properties);
+            engine.schedule("res-unread-403", COMMIT_BODY, EVENT_FALLBACK, null);
+
+            await().atMost(3, TimeUnit.SECONDS)
+                    .untilAsserted(() -> verify(client, times(2)).commitReservation(eq("res-unread-403"), any(Object.class)));
+            await().atMost(3, TimeUnit.SECONDS)
+                    .untilAsserted(() -> assertThat(Files.exists(journalFile("res-unread-403"))).isFalse());
+        }
+
+        @Test
+        void shouldFlipToEventOnUnreadable410Body() {
+            when(client.commitReservation(eq("res-unread-410"), any(Object.class)))
+                    .thenReturn(CyclesResponse.httpErrorUnreadableBody(410, "HTTP 410 response body could not be decoded", Map.of("error", "UNKNOWN", "message", "HTTP 410 response body could not be decoded"), null));
+            when(client.createEvent(any(Object.class)))
+                    .thenReturn(CyclesResponse.success(201, Map.of("status", "APPLIED", "event_id", "evt-1")));
+
+            JournaledCommitRetryEngine engine = new JournaledCommitRetryEngine(client, properties);
+            engine.schedule("res-unread-410", COMMIT_BODY, EVENT_FALLBACK, null);
+
+            await().atMost(3, TimeUnit.SECONDS)
+                    .untilAsserted(() -> verify(client, times(1)).createEvent(any(Object.class)));
+            verify(client, times(1)).commitReservation(eq("res-unread-410"), any(Object.class));
+        }
+
+        @Test
+        void shouldKeepRetryingEventOnUnreadable4xxBody() {
+            when(client.commitReservation(eq("res-unread-ev"), any(Object.class)))
+                    .thenReturn(CyclesResponse.httpError(410, "Expired",
+                            Map.of("error", "RESERVATION_EXPIRED", "message", "Expired", "request_id", "r1")));
+            when(client.createEvent(any(Object.class)))
+                    .thenReturn(CyclesResponse.httpErrorUnreadableBody(409, "HTTP 409 response body could not be decoded", Map.of("error", "UNKNOWN", "message", "HTTP 409 response body could not be decoded"), null))
+                    .thenReturn(CyclesResponse.success(201, Map.of("status", "APPLIED", "event_id", "evt-1")));
+
+            JournaledCommitRetryEngine engine = new JournaledCommitRetryEngine(client, properties);
+            engine.schedule("res-unread-ev", COMMIT_BODY, EVENT_FALLBACK, null);
+
+            await().atMost(3, TimeUnit.SECONDS)
+                    .untilAsserted(() -> verify(client, times(2)).createEvent(any(Object.class)));
+            await().atMost(3, TimeUnit.SECONDS)
+                    .untilAsserted(() -> assertThat(Files.exists(journalFile("res-unread-ev"))).isFalse());
+        }
+
+        @Test
         void shouldRetainJournalOnCodeless4xx() {
             // No error envelope at all (proxy-stripped body): same rule as UNKNOWN.
             when(client.commitReservation(eq("res-nocode"), any(Object.class)))

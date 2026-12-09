@@ -613,9 +613,14 @@ public class CyclesLifecycleService {
      * the reserved budget to the pool at that point).
      *
      * <p>Reuses the commit's idempotency key — the event idempotency namespace is
-     * separate, so replays across JVM restarts stay exactly-once. Omits
-     * {@code overage_policy}: the spec default ALLOW_IF_AVAILABLE never rejects,
-     * which is the right bias when the spend has already happened.
+     * separate, so replays across JVM restarts stay exactly-once.
+     *
+     * <p>Sends {@code overage_policy=ALLOW_IF_AVAILABLE} explicitly. Since runtime
+     * spec 0.1.25.19 an omitted policy inherits the budget's or tenant's
+     * {@code commit_overage_policy}, so a {@code REJECT} setting with insufficient
+     * funds would refuse spend that has already happened. Bodies already journaled
+     * by older versions are replayed as stored: changing them could turn a same-key
+     * replay of an applied event into {@code IDEMPOTENCY_MISMATCH}.
      */
     @SuppressWarnings("unchecked")
     private static Map<String, Object> buildEventFallbackBody(String reservationId,
@@ -633,6 +638,7 @@ public class CyclesLifecycleService {
         body.put("subject", createBody.get("subject"));
         body.put("action", createBody.get("action"));
         body.put("actual", commitBody.get("actual"));
+        body.put("overage_policy", "ALLOW_IF_AVAILABLE");
         body.put("metadata", metadata);
         if (commitBody.containsKey("metrics")) {
             body.put("metrics", commitBody.get("metrics"));
@@ -667,7 +673,14 @@ public class CyclesLifecycleService {
                 LOG.error("Commit failed: reservationId={}, reason={}, responseBody={}",
                         reservationId, commitResponse.getErrorMessage(), commitResponse.getBody());
                 ErrorCode commitErrorCode = extractErrorCode(commitResponse);
-                if (commitResponse.isTransportError() || commitResponse.is5xx()
+                if (commitResponse.getStatus() == 410) {
+                    // A raw 410 is checked before the transient branch: the protocol returns
+                    // 410 only for an expired reservation, whatever the body carries (it may
+                    // be missing, mangled, or carry a retryable code). Recover the spend.
+                    LOG.warn("Reservation expired before commit; recovering spend via POST /v1/events: "
+                            + "reservationId={}", reservationId);
+                    retryEngine.scheduleEvent(reservationId, eventFallbackBody);
+                } else if (commitResponse.isTransportError() || commitResponse.is5xx()
                         || commitResponse.getStatus() == 429
                         || (commitErrorCode != null && commitErrorCode.isRetryable())) {
                     // Transient (transport, 5xx, or 429/LIMIT_EXCEEDED rate limiting —
@@ -684,10 +697,10 @@ public class CyclesLifecycleService {
                     LOG.error("Commit got authentication failure (status={}); scheduling for replay: "
                             + "reservationId={}", commitResponse.getStatus(), reservationId);
                     retryEngine.schedule(reservationId, commitBody, eventFallbackBody, null);
-                } else if (commitErrorCode == ErrorCode.RESERVATION_EXPIRED
-                        || commitResponse.getStatus() == 410) {
-                    // A bare 410 counts as expired even when the body is missing or
-                    // mangled — recover the spend, never release or discard it.
+                } else if (commitErrorCode == ErrorCode.RESERVATION_EXPIRED) {
+                    // RESERVATION_EXPIRED on another 4xx: recover the spend, never release
+                    // or discard it. (On a 429 or 5xx the transient branch above wins, so a
+                    // Retry-After is honored and an ambiguous commit is replayed first.)
                     LOG.warn("Reservation expired before commit; recovering spend via POST /v1/events: "
                             + "reservationId={}", reservationId);
                     retryEngine.scheduleEvent(reservationId, eventFallbackBody);

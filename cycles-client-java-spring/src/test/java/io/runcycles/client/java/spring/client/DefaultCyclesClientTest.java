@@ -2,6 +2,8 @@ package io.runcycles.client.java.spring.client;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.runcycles.client.java.spring.model.CyclesResponse;
+import io.runcycles.client.java.spring.model.ErrorCode;
+import io.runcycles.client.java.spring.model.ErrorResponse;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
 import okhttp3.mockwebserver.RecordedRequest;
@@ -102,6 +104,103 @@ class DefaultCyclesClientTest {
             assertThat(resp.getStatus()).isEqualTo(409);
             assertThat(resp.getErrorMessage()).isEqualTo("Insufficient budget");
             assertThat(resp.getRetryAfterMs()).isNull();
+        }
+
+        @Test
+        void shouldKeepStatusWhenErrorBodyIsNotJson() throws Exception {
+            server.enqueue(new MockResponse()
+                    .setResponseCode(409)
+                    .setHeader("Content-Type", "text/html")
+                    .setBody("<html><body>Conflict</body></html>"));
+
+            assertUndecodable(client.createReservation(Map.of("idempotency_key", "idem-1")), 409);
+        }
+
+        @Test
+        void shouldKeepStatusWhenErrorBodyIsMalformedJson() throws Exception {
+            server.enqueue(new MockResponse()
+                    .setResponseCode(409)
+                    .setHeader("Content-Type", "application/json")
+                    .setBody("{\"error\": \"BUDGET_EXC"));
+
+            assertUndecodable(client.createReservation(Map.of("idempotency_key", "idem-1")), 409);
+        }
+
+        @Test
+        void shouldKeepStatusWhenErrorBodyExceedsCodecLimit() throws Exception {
+            // WebFlux's default in-memory limit is 256 KiB.
+            String big = "x".repeat(300 * 1024);
+            server.enqueue(new MockResponse()
+                    .setResponseCode(409)
+                    .setHeader("Content-Type", "application/json")
+                    .setBody("{\"error\": \"BUDGET_EXCEEDED\", \"message\": \"" + big + "\"}"));
+
+            assertUndecodable(client.createReservation(Map.of("idempotency_key", "idem-1")), 409);
+        }
+
+        @Test
+        void shouldKeepStatusWhenErrorContentTypeIsInvalid() throws Exception {
+            server.enqueue(new MockResponse()
+                    .setResponseCode(409)
+                    .setHeader("Content-Type", "not-a-media-type")
+                    .setBody("{\"error\": \"BUDGET_EXCEEDED\"}"));
+
+            assertUndecodable(client.createReservation(Map.of("idempotency_key", "idem-1")), 409);
+        }
+
+        @Test
+        void undecodableCommitErrorIsRetryable() throws Exception {
+            server.enqueue(new MockResponse()
+                    .setResponseCode(409)
+                    .setHeader("Content-Type", "text/html")
+                    .setBody("<html>proxy</html>"));
+
+            CyclesResponse<Map<String, Object>> resp = client.commitReservation("res-1",
+                    Map.of("idempotency_key", "idem-1"));
+
+            assertUndecodable(resp, 409);
+            assertThat(ErrorResponse.fromMap(resp.getBody()).getErrorCode().isRetryable()).isTrue();
+        }
+
+        @Test
+        void unreadable410ReportsReservationExpired() throws Exception {
+            // The protocol returns 410 only with RESERVATION_EXPIRED.
+            server.enqueue(new MockResponse()
+                    .setResponseCode(410)
+                    .setHeader("Content-Type", "text/html")
+                    .setBody("<html>gone</html>"));
+
+            CyclesResponse<Map<String, Object>> resp = client.commitReservation("res-1",
+                    Map.of("idempotency_key", "idem-1"));
+
+            assertThat(resp.isTransportError()).isFalse();
+            assertThat(resp.isBodyUnreadable()).isTrue();
+            assertThat(resp.getStatus()).isEqualTo(410);
+            assertThat(ErrorResponse.fromMap(resp.getBody()).getErrorCode())
+                    .isEqualTo(ErrorCode.RESERVATION_EXPIRED);
+        }
+
+        private void assertUndecodable(CyclesResponse<Map<String, Object>> resp, int status) {
+            assertThat(resp.isTransportError()).isFalse();
+            assertThat(resp.isBodyUnreadable()).isTrue();
+            assertThat(resp.getStatus()).isEqualTo(status);
+            assertThat(resp.getBody()).containsEntry("error", "UNKNOWN");
+            assertThat(ErrorResponse.fromMap(resp.getBody()).getErrorCode()).isEqualTo(ErrorCode.UNKNOWN);
+            assertThat(resp.getErrorMessage())
+                    .isEqualTo("HTTP " + status + " response body could not be decoded");
+        }
+
+        @Test
+        void shouldStillFailWhenSuccessBodyIsMalformedJson() throws Exception {
+            server.enqueue(new MockResponse()
+                    .setResponseCode(200)
+                    .setHeader("Content-Type", "application/json")
+                    .setBody("{\"decision\": \"ALL"));
+
+            CyclesResponse<Map<String, Object>> resp = client.createReservation(Map.of(
+                    "idempotency_key", "idem-1"));
+
+            assertThat(resp.isTransportError()).isTrue();
         }
 
         @Test
