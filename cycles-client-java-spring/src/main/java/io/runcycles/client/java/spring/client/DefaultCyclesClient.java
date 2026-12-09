@@ -7,6 +7,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
 
 import java.lang.reflect.Method;
 import java.time.ZonedDateTime;
@@ -152,9 +153,9 @@ public class DefaultCyclesClient implements CyclesClient {
 
     private CyclesResponse<Map<String, Object>> exchangeAndMap(WebClient.RequestHeadersSpec<?> request) {
         return request.exchangeToMono(response ->
-                response.bodyToMono(MAP_TYPE)
-                        .defaultIfEmpty(Map.of())
-                        .map(responseBody -> {
+                decodeBody(response)
+                        .map(decoded -> {
+                            Map<String, Object> responseBody = decoded.body();
                             int status = response.statusCode().value();
                             if (response.statusCode().is2xxSuccessful()) {
                                 Long dateMs = parseDateMs(
@@ -173,10 +174,65 @@ public class DefaultCyclesClient implements CyclesClient {
                             }
                             Integer retryAfterMs = parseRetryAfterMs(
                                     response.headers().asHttpHeaders().getFirst("Retry-After"));
+                            if (decoded.unreadable()) {
+                                return CyclesResponse.httpErrorUnreadableBody(
+                                        status, errorMessage, responseBody, retryAfterMs);
+                            }
                             return CyclesResponse.httpError(status, errorMessage, responseBody, retryAfterMs);
                         })
         ).block();
     }
+
+    /**
+     * Error code reported for a non-2xx response whose body could not be read. It is
+     * the same code {@link io.runcycles.client.java.spring.model.ErrorCode#fromString}
+     * yields for a code this client does not recognize, so callers keep their
+     * unknown-code handling: a commit is retried rather than released, and a
+     * reservation {@code 409} is still a denial.
+     */
+    static final String UNDECODABLE_ERROR_CODE = "UNKNOWN";
+
+    /**
+     * Error code reported for an unreadable {@code 410}. The protocol returns 410
+     * only with {@code RESERVATION_EXPIRED}, so the status alone establishes expiry
+     * and callers take their expired-commit path (the {@code POST /v1/events}
+     * fallback) instead of retrying the commit.
+     */
+    static final String UNDECODABLE_410_ERROR_CODE = "RESERVATION_EXPIRED";
+
+    /**
+     * Decodes the response body as a JSON object. For a non-2xx response whose body
+     * cannot be read (non-JSON proxy page, wrong or invalid content type, malformed
+     * JSON, a body over the codec size limit, or a failure while reading it) the
+     * response keeps its HTTP status, with error code {@value #UNDECODABLE_ERROR_CODE}
+     * ({@value #UNDECODABLE_410_ERROR_CODE} for a {@code 410}),
+     * instead of becoming a transport error: a {@code 409} stays a {@code 409} and is
+     * not mistaken for an unreachable server. A 2xx body that cannot be decoded is
+     * still reported as a transport error.
+     */
+    private static Mono<DecodedBody> decodeBody(
+            org.springframework.web.reactive.function.client.ClientResponse response) {
+        // Deferred so that exceptions raised while resolving the content type are
+        // delivered as error signals rather than thrown from this method.
+        Mono<DecodedBody> body = Mono.defer(() -> response.bodyToMono(MAP_TYPE))
+                .map(map -> new DecodedBody(map, false))
+                .defaultIfEmpty(new DecodedBody(Map.of(), false));
+        if (response.statusCode().is2xxSuccessful()) {
+            return body;
+        }
+        int status = response.statusCode().value();
+        String code = status == 410 ? UNDECODABLE_410_ERROR_CODE : UNDECODABLE_ERROR_CODE;
+        return body.onErrorResume(Exception.class, ex -> {
+            LOG.warn("Could not read HTTP {} error body; reporting error code {}: {}",
+                    status, code, ex.toString());
+            return Mono.just(new DecodedBody(Map.of(
+                    "error", code,
+                    "message", "HTTP " + status + " response body could not be decoded"), true));
+        });
+    }
+
+    /** A decoded response body, and whether it stands in for a body that could not be read. */
+    private record DecodedBody(Map<String, Object> body, boolean unreadable) {}
 
     /**
      * Parses a {@code Retry-After} header value (integer seconds, per spec) into

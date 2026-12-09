@@ -825,6 +825,67 @@ class CyclesLifecycleServiceTest {
         }
 
         @Test
+        void shouldRetryNotRecoverOnTransientStatusCarryingExpiredCode() throws Throwable {
+            // A 503 carrying RESERVATION_EXPIRED is ambiguous: replay the commit first
+            // (same key) instead of debiting a separate event.
+            Cycles cycles = mockCycles(false);
+            Method method = dummyMethod();
+            Object[] args = {100};
+            Object target = CyclesLifecycleServiceTest.this;
+
+            when(evaluator.evaluate(anyString(), any(), any(), any(), any())).thenReturn(1000L);
+            when(requestBuilderService.buildReservation(any(), anyLong(), anyString(), anyString(), any(), any(), any(), any()))
+                    .thenReturn(Map.of("idempotency_key", "idem-1",
+                            "subject", Map.of("tenant", "test-tenant"),
+                            "action", Map.of("kind", "llm", "name", "complete")));
+            when(client.createReservation(any(Object.class)))
+                    .thenReturn(CyclesResponse.success(200, allowResponse("res-503x")));
+            when(requestBuilderService.buildCommit(any(), anyLong(), any(), any()))
+                    .thenReturn(Map.of("idempotency_key", "com-1",
+                            "actual", Map.of("unit", "TOKENS", "amount", 1000)));
+            when(client.commitReservation(eq("res-503x"), any(Object.class)))
+                    .thenReturn(CyclesResponse.httpError(503, "Unavailable",
+                            Map.of("error", "RESERVATION_EXPIRED", "message", "?", "request_id", "r1")));
+
+            service.executeWithReservation(() -> "ok", cycles, method, args, target, "llm", "complete");
+
+            verify(retryEngine).schedule(eq("res-503x"), anyMap(), anyMap(), isNull());
+            verify(retryEngine, never()).scheduleEvent(anyString(), anyMap());
+        }
+
+        @Test
+        void shouldScheduleEventFallbackOnUnreadable410Body() throws Throwable {
+            // A 410 whose body could not be read carries the stand-in code UNKNOWN
+            // (retryable); the status alone must still route to the event fallback.
+            Cycles cycles = mockCycles(false);
+            Method method = dummyMethod();
+            Object[] args = {100};
+            Object target = CyclesLifecycleServiceTest.this;
+
+            Map<String, Object> subject = Map.of("tenant", "test-tenant");
+            Map<String, Object> action = Map.of("kind", "llm", "name", "complete");
+            when(evaluator.evaluate(anyString(), any(), any(), any(), any())).thenReturn(1000L);
+            when(requestBuilderService.buildReservation(any(), anyLong(), anyString(), anyString(), any(), any(), any(), any()))
+                    .thenReturn(Map.of("idempotency_key", "idem-1", "subject", subject, "action", action));
+            when(client.createReservation(any(Object.class)))
+                    .thenReturn(CyclesResponse.success(200, allowResponse("res-u410")));
+            when(requestBuilderService.buildCommit(any(), anyLong(), any(), any()))
+                    .thenReturn(Map.of("idempotency_key", "com-1",
+                            "actual", Map.of("unit", "TOKENS", "amount", 1000)));
+            when(client.commitReservation(eq("res-u410"), any(Object.class)))
+                    .thenReturn(CyclesResponse.httpErrorUnreadableBody(410,
+                            "HTTP 410 response body could not be decoded",
+                            Map.of("error", "UNKNOWN", "message", "HTTP 410 response body could not be decoded"),
+                            null));
+
+            service.executeWithReservation(() -> "ok", cycles, method, args, target, "llm", "complete");
+
+            verify(retryEngine).scheduleEvent(eq("res-u410"), anyMap());
+            verify(retryEngine, never()).schedule(anyString(), any(), any(), any());
+            verify(client, never()).releaseReservation(anyString(), any(Object.class));
+        }
+
+        @Test
         @SuppressWarnings("unchecked")
         void shouldScheduleEventFallbackAndNotReleaseOnExpired() throws Throwable {
             Cycles cycles = mockCycles(false);
@@ -865,7 +926,8 @@ class CyclesLifecycleServiceTest {
                     .containsEntry("subject", subject)
                     .containsEntry("action", action)
                     .containsEntry("actual", actual)
-                    .doesNotContainKey("overage_policy");
+                    // Explicit: an omitted policy inherits a REJECT budget/tenant setting (spec 0.1.25.19)
+                    .containsEntry("overage_policy", "ALLOW_IF_AVAILABLE");
             Map<String, Object> metadata = (Map<String, Object>) fallback.get("metadata");
             assertThat(metadata)
                     .containsEntry("trace", "abc")

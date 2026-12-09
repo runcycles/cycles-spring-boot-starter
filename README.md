@@ -19,7 +19,7 @@ Building this repository from source requires Maven 3.9.0+ and Java 21+.
 <dependency>
     <groupId>io.runcycles</groupId>
     <artifactId>cycles-client-java-spring</artifactId>
-    <version>0.3.3</version>
+    <version>0.3.4</version>
 </dependency>
 ```
 
