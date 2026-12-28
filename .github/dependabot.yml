@@ -7,10 +7,9 @@ updates:
       - "/cycles-demo-client-java-spring"
     schedule:
       interval: "weekly"
-    # Stay on the Spring Boot 3.x line per the maintainers policy in
-    # MAINTAINERS.md. Major 4.x bumps require explicit scope review; without
-    # this ignore rule Dependabot re-opens a 4.x PR on every patch release
-    # of Spring Boot 4.
+    # Both modules stay on Spring Boot 3.5 per the policy in MAINTAINERS.md:
+    # building the starter on 4.x would move some Spring Boot 3 applications to
+    # Spring Boot 4. Without this rule Dependabot would keep proposing 4.x.
     ignore:
       - dependency-name: "org.springframework.boot:*"
         update-types: ["version-update:semver-major"]

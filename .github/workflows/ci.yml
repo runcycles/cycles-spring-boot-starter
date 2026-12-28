@@ -18,6 +18,42 @@ jobs:
       extra-pom-install: cycles-client-java-spring/pom.xml
       extra-pom-compile: cycles-demo-client-java-spring/pom.xml
 
+  spring-boot-compatibility:
+    name: Spring Boot compatibility
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Compile as published
+        run: mvn -B test-compile --file cycles-client-java-spring/pom.xml
+      # Every other supported line, with the AspectJ and Jackson 2 versions that release
+      # manages. The "ci" job covers 3.5, which the starter is built on. One job, so that
+      # all lines share the compiled classes and the downloaded dependencies.
+      - name: Run the same classes on every supported Spring Boot line
+        run: |
+          failed=""
+          while read -r boot aspectj jackson; do
+            echo "::group::Spring Boot $boot"
+            mvn -B surefire:test --file cycles-client-java-spring/pom.xml \
+              -Dspring.boot.version="$boot" -Daspectj.version="$aspectj" \
+              -Djackson.version="$jackson" < /dev/null || failed="$failed $boot"
+            echo "::endgroup::"
+          done <<'VERSIONS'
+          3.3.13 1.9.24 2.17.3
+          3.4.13 1.9.25.1 2.18.5
+          4.0.11 1.9.27 2.21.9
+          4.1.4 1.9.27 2.21.9
+          4.2.1 1.9.27 2.21.9
+          VERSIONS
+          if [ -n "$failed" ]; then
+            echo "::error::Tests failed on Spring Boot$failed"
+            exit 1
+          fi
+
   recovery-conformance:
     name: Durable recovery conformance
     runs-on: ubuntu-latest

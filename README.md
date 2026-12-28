@@ -7,7 +7,7 @@
 
 **Drop-in `@Cycles` annotation that enforces budget and action limits on Spring Boot AI agents and LLM-calling services.** Integrates with the [Cycles Protocol](https://github.com/runcycles/cycles-protocol) for runtime authority over agent spend, risk, and tool actions — multi-tenant, concurrency-safe, and Spring-native.
 
-Reserve budget around guarded method executions using a **reserve / execute / commit** lifecycle. If the budget is exceeded, execution is denied before the guarded code runs. Compatible with Java 21+ and Spring Boot 3.3+.
+Reserve budget around guarded method executions using a **reserve / execute / commit** lifecycle. If the budget is exceeded, execution is denied before the guarded code runs. Compatible with Java 21+ and Spring Boot 3.3 through 4.2.
 
 Building this repository from source requires Maven 3.9.0+ and Java 21+.
 
@@ -19,11 +19,13 @@ Building this repository from source requires Maven 3.9.0+ and Java 21+.
 <dependency>
     <groupId>io.runcycles</groupId>
     <artifactId>cycles-client-java-spring</artifactId>
-    <version>0.3.4</version>
+    <version>0.3.5</version>
 </dependency>
 ```
 
-Requires Java 21+ and Spring Boot 3.3+. Designed for blocking Spring MVC workloads — not compatible with reactive WebFlux pipelines (see [Threading Model](#threading-model)).
+Requires Java 21+ and Spring Boot 3.3+, up to 4.2. Designed for blocking Spring MVC workloads — not compatible with reactive WebFlux pipelines (see [Threading Model](#threading-model)).
+
+> The starter is built on Spring Boot 3.5.16. Let your build enforce your application's Spring Boot version so that all Spring Boot modules match: use `spring-boot-starter-parent` or the `spring-boot-dependencies` BOM in Maven, and `io.spring.dependency-management` or `enforcedPlatform(...)` in Gradle. Without version management, or with Gradle's `platform(...)`, some modules can end up on a different version.
 
 ### 2. Configure the connection
 
@@ -615,7 +617,7 @@ Key demo scenarios:
 
 ## Protocol Spec Coverage
 
-This starter implements the [Cycles Protocol v0](https://github.com/runcycles/cycles-protocol/blob/main/cycles-protocol-v0.yaml) (v0.1.23).
+This starter implements the [Cycles Protocol v0](https://github.com/runcycles/cycles-protocol/blob/main/cycles-protocol-v0.yaml) (v0.1.25).
 
 | Feature | Status | Notes |
 |---|---|---|
