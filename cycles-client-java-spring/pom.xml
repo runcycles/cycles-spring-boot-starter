@@ -60,7 +60,7 @@
         <spring.boot.version>3.5.16</spring.boot.version>
         <aspectj.version>1.9.27</aspectj.version>
         <!-- Newer than the 2.21.4 that Spring Boot 3.5.16 manages, which has open advisories. -->
-        <jackson.version>2.21.9</jackson.version>
+        <jackson.version>2.23.1</jackson.version>
     </properties>
 
     <dependencies>
