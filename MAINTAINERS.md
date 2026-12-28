@@ -23,7 +23,7 @@ The project receives contributions from:
 | Security disclosures | See [SECURITY.md](https://github.com/runcycles/.github/blob/main/SECURITY.md) | 48h acknowledgment, 5 business days assessment |
 | Release cuts | Project lead | Maven Central publish via `publish.yaml` workflow when a GitHub release is created |
 | Dependency updates | Dependabot + project lead | Auto-merge on patch updates passing CI; manual review on minor/major |
-| Spring Boot version bumps | Project lead | The starter builds on Spring Boot 4.0 and CI also tests every other line from 3.3 to 4.2; the demo stays on 3.5. Patch bumps are periodic; major bumps and dropping a tested line require explicit scope review |
+| Spring Boot version bumps | Project lead | The starter builds on Spring Boot 3.5 so that it never moves a Spring Boot 3 application to 4, and CI also tests every other line from 3.3 to 4.2. Patch bumps are periodic; building on 4.x and dropping a tested line require explicit scope review |
 
 ## Becoming a maintainer
 

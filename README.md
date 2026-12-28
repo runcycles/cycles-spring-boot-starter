@@ -25,7 +25,7 @@ Building this repository from source requires Maven 3.9.0+ and Java 21+.
 
 Requires Java 21+ and Spring Boot 3.3+, up to 4.2. Designed for blocking Spring MVC workloads — not compatible with reactive WebFlux pipelines (see [Threading Model](#threading-model)).
 
-> **On Spring Boot 3?** The starter is built on Spring Boot 4.0 and uses your application's Spring Boot version when your build manages it. That is the case with `spring-boot-starter-parent` or an imported `spring-boot-dependencies` BOM in Maven, and with the `io.spring.dependency-management` plugin in Gradle. With Gradle's own `platform(...)` the higher version wins and moves your application to Spring Boot 4, so use `enforcedPlatform(...)` for the Spring Boot BOM instead. If your build does not manage the version at all, set up one of these first; otherwise you get Spring Boot 4 libraries, in Maven mixed with your Spring Boot 3 ones.
+> The starter uses your application's Spring Boot version when your build manages it, for example with `spring-boot-starter-parent` or the `spring-boot-dependencies` BOM.
 
 ### 2. Configure the connection
 

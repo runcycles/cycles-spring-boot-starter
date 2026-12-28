@@ -31,7 +31,7 @@ jobs:
       - name: Compile as published
         run: mvn -B test-compile --file cycles-client-java-spring/pom.xml
       # Every other supported line, with the AspectJ and Jackson 2 versions that release
-      # manages. The "ci" job covers 4.0, which the starter is built on. One job, so that
+      # manages. The "ci" job covers 3.5, which the starter is built on. One job, so that
       # all lines share the compiled classes and the downloaded dependencies.
       - name: Run the same classes on every supported Spring Boot line
         run: |
@@ -45,7 +45,7 @@ jobs:
           done <<'VERSIONS'
           3.3.13 1.9.24 2.17.3
           3.4.13 1.9.25.1 2.18.5
-          3.5.16 1.9.25.1 2.21.4
+          4.0.11 1.9.27 2.21.9
           4.1.4 1.9.27 2.21.9
           4.2.1 1.9.27 2.21.9
           VERSIONS
