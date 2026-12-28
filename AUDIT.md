@@ -2,11 +2,11 @@
 
 ## 2026-12-28 — Spring Boot 4 support (0.3.5)
 
-**Problem.** 0.3.4 does not start in a plain Spring Boot 4 application. The commit journal uses Jackson 2 (`TypeReference`, `ObjectMapper`), which Spring Boot 4's web starters no longer bring in, so it worked only if another library supplied it. `spring-boot-starter-aop` has no Spring Boot 4 release either. Separately, GHSA-qrf8-rpgm-gx6r on `spring-boot-autoconfigure` has no fix in the 3.5 line the starter was built on. It concerns security request matchers that the starter does not use.
+**Problem.** 0.3.4 does not start in a plain Spring Boot 4 application. The commit journal uses Jackson 2 (`TypeReference`, `ObjectMapper`), which Spring Boot 4's web starters no longer bring in, so it worked only if another library supplied it. `spring-boot-starter-aop` has no Spring Boot 4 release either. Separately, GHSA-qrf8-rpgm-gx6r on `spring-boot-autoconfigure` has no open-source fix in the 3.5 line the starter was built on. It concerns security request matchers that the starter does not use.
 
 **Change.** The starter declares `jackson-databind` 2.21.9 and `aspectjweaver` 1.9.27 directly, drops `spring-boot-starter-aop`, and builds on Spring Boot 4.0.11. Nothing else in that starter is lost: `spring-aop` still arrives with `spring-boot-starter-webflux`, and `AopAutoConfiguration` is in `spring-boot-autoconfigure` on both lines. No production Java code changes and no protocol change.
 
-**One jar for every line.** The new CI job `Spring Boot <version>` compiles once against 4.0.11 and runs those classes on 3.3.13, 3.5.16 and 4.2.1 with the AspectJ and Jackson 2 versions each release manages. The new `CyclesApplicationTest` starts a real application and checks that a denied reservation stops an `@Cycles` method, because the aspect works only if Spring Boot's own auto-configuration enables it. The demo stays on 3.5.16, so CI also compiles a Spring Boot 3 application against the starter.
+**One jar for every line.** The new CI job `Spring Boot compatibility` compiles once against 4.0.11 and runs those classes on 3.3.13, 3.4.13, 3.5.16, 4.1.4 and 4.2.1 with the AspectJ and Jackson 2 versions each release manages. The new `CyclesApplicationTest` starts a real application and checks that a denied reservation stops an `@Cycles` method, because the aspect works only if Spring Boot's own auto-configuration enables it. The demo stays on 3.5.16, so CI also compiles a Spring Boot 3 application against the starter.
 
 **Effect on Spring Boot 3 builds.** Resolved with a 3.5.16 application:
 
@@ -21,7 +21,7 @@
 
 The README and CHANGELOG describe the last three.
 
-**Verification.** 584 tests pass on 3.3.13, 3.5.16, 4.0.11 and 4.2.1 from the same compiled classes; the 95% coverage gate passes on 4.0.11.
+**Verification.** 584 tests pass on 3.3.13, 3.4.13, 3.5.16, 4.0.11, 4.1.4 and 4.2.1 from the same compiled classes; the 95% coverage gate passes on 4.0.11.
 
 ## 2026-12-09 — Fallback overage policy and undecodable error bodies (0.3.4)
 

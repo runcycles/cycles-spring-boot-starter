@@ -18,9 +18,8 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 ### Changed
 
 - **The starter is built on Spring Boot 4.0.11 instead of 3.5.16.** Spring Boot
-  3.3, 3.5 and 4.x applications are supported, and CI runs the full test suite
-  on each. An application whose build manages its Spring Boot version keeps
-  that version.
+  3.3 through 4.2 applications are supported, and CI runs the full test suite
+  on each of those lines.
 - **Upgrade note for Spring Boot 3 applications:** with Gradle's `platform(...)`
   for the Spring Boot BOM, or with no version management at all, this release
   brings in Spring Boot 4 libraries. See "On Spring Boot 3?" in the README

@@ -1,6 +1,6 @@
 # Maintainers
 
-This document lists the people responsible for triaging issues, reviewing PRs, and cutting releases for `cycles-spring-boot-starter` (the `runcycles-spring-boot-starter` artifact on Maven Central).
+This document lists the people responsible for triaging issues, reviewing PRs, and cutting releases for `cycles-spring-boot-starter` (the `io.runcycles:cycles-client-java-spring` artifact on Maven Central).
 
 ## Project lead
 
@@ -21,9 +21,9 @@ The project receives contributions from:
 | Issue triage | Project lead | 5 business days for first response |
 | PR review | Project lead | 3 business days for initial review |
 | Security disclosures | See [SECURITY.md](https://github.com/runcycles/.github/blob/main/SECURITY.md) | 48h acknowledgment, 5 business days assessment |
-| Release cuts | Project lead | Maven Central publish via `publish.yaml` workflow on tag |
+| Release cuts | Project lead | Maven Central publish via `publish.yaml` workflow when a GitHub release is created |
 | Dependency updates | Dependabot + project lead | Auto-merge on patch updates passing CI; manual review on minor/major |
-| Spring Boot version bumps | Project lead | The starter builds on Spring Boot 4.0 and CI also tests 3.3, 3.5 and the newest 4.x line; the demo stays on 3.5. Patch bumps are periodic; major bumps and dropping a tested line require explicit scope review |
+| Spring Boot version bumps | Project lead | The starter builds on Spring Boot 4.0 and CI also tests every other line from 3.3 to 4.2; the demo stays on 3.5. Patch bumps are periodic; major bumps and dropping a tested line require explicit scope review |
 
 ## Becoming a maintainer
 

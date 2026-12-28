@@ -103,11 +103,10 @@ The following gaps identified in the prior audit have been fully addressed:
 - Expression evaluating to non-numeric type (e.g., returns a String)
 - Very large numbers / overflow edge cases
 
-### 7. Integration/E2E Testing — NOT PRESENT
+### 7. Integration/E2E Testing — MINIMAL
 
-No integration tests exist. These would provide value but are not required for unit coverage:
+`CyclesApplicationTest` starts a real application and checks that a denied reservation stops an `@Cycles` method. These would provide value but are not required for unit coverage:
 
-- Full AOP interception with real Spring context (`@SpringBootTest`)
 - End-to-end reserve → execute → commit with MockWebServer
 - Thread isolation under concurrent `@Cycles`-annotated calls
 - Property binding integration with `application.yml`/`application.properties`

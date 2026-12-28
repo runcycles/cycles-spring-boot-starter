@@ -4,6 +4,7 @@ import io.runcycles.client.java.spring.annotation.Cycles;
 import io.runcycles.client.java.spring.model.CyclesProtocolException;
 import okhttp3.mockwebserver.MockResponse;
 import okhttp3.mockwebserver.MockWebServer;
+import okhttp3.mockwebserver.RecordedRequest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -14,6 +15,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import java.nio.file.Path;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -62,17 +64,18 @@ class CyclesApplicationTest {
                     .setBody("{\"error\":\"BUDGET_EXCEEDED\",\"message\":\"no budget\",\"request_id\":\"r1\"}"));
             server.start();
 
+            // Command-line arguments, so that no outside configuration can redirect the test.
             try (var context = new SpringApplicationBuilder(App.class).web(WebApplicationType.NONE)
-                    .properties("cycles.base-url=" + server.url("/"), "cycles.api-key=test-key",
-                            "cycles.tenant=acme", "cycles.journal.dir=" + journalDir.toString().replace('\\', '/'))
-                    .run()) {
+                    .run("--cycles.base-url=" + server.url("/"), "--cycles.api-key=test-key",
+                            "--cycles.tenant=acme", "--cycles.journal.dir=" + journalDir)) {
                 GuardedService service = context.getBean(GuardedService.class);
 
                 CyclesProtocolException denied = assertThrows(CyclesProtocolException.class, service::call);
 
                 assertThat(denied.isBudgetExceeded()).isTrue();
                 assertThat(service.callCount()).isZero();
-                assertThat(server.takeRequest().getPath()).isEqualTo("/v1/reservations");
+                assertThat(server.takeRequest(5, TimeUnit.SECONDS)).isNotNull()
+                        .extracting(RecordedRequest::getPath).isEqualTo("/v1/reservations");
             }
         }
     }
