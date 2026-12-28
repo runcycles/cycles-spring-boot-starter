@@ -4,6 +4,28 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 
+## [0.3.5] - 2026-12-28
+
+### Fixed
+
+- **The starter works in Spring Boot 4 applications.** 0.3.4 failed at startup
+  unless another library supplied Jackson 2, which the commit journal uses and
+  Spring Boot 4 no longer brings in. The starter now declares
+  `jackson-databind` 2.x itself. It also declares `aspectjweaver` in place of
+  `spring-boot-starter-aop`, which Spring Boot 4 no longer has. No API,
+  configuration or behavior change.
+
+### Changed
+
+- **The starter is built on Spring Boot 4.0.11 instead of 3.5.16.** Spring Boot
+  3.3, 3.5 and 4.x applications are supported, and CI runs the full test suite
+  on each. An application whose build manages its Spring Boot version keeps
+  that version.
+- **Upgrade note for Spring Boot 3 applications:** with Gradle's `platform(...)`
+  for the Spring Boot BOM, or with no version management at all, this release
+  brings in Spring Boot 4 libraries. See "On Spring Boot 3?" in the README
+  before upgrading.
+
 ## [0.3.4] - 2026-12-09
 
 ### Fixed

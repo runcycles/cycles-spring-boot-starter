@@ -45,7 +45,7 @@
              this pom and the demo pom, which also resolves ${revision}). The default
              value here is only a fallback for IDE imports that don't pick up
              .mvn/maven.config — the CLI value (or maven.config) always wins. -->
-        <revision>0.3.4</revision>
+        <revision>0.3.5</revision>
 
         <java.version>21</java.version>
         <maven.compiler.source>21</maven.compiler.source>
@@ -53,7 +53,11 @@
         <maven.compiler.parameters>true</maven.compiler.parameters>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-        <spring.boot.version>3.5.16</spring.boot.version>
+        <!-- CI also runs the classes compiled here on other Spring Boot lines, with the
+             AspectJ and Jackson 2 versions each one manages (see ci.yml). -->
+        <spring.boot.version>4.0.11</spring.boot.version>
+        <aspectj.version>1.9.27</aspectj.version>
+        <jackson.version>2.21.9</jackson.version>
     </properties>
 
     <dependencies>
@@ -63,10 +67,19 @@
             <version>${spring.boot.version}</version>
         </dependency>
 
+        <!-- What spring-boot-starter-aop adds beyond spring-boot-starter and spring-aop.
+             Declared directly because Spring Boot 4 has no starter with that name. -->
         <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-aop</artifactId>
-            <version>${spring.boot.version}</version>
+            <groupId>org.aspectj</groupId>
+            <artifactId>aspectjweaver</artifactId>
+            <version>${aspectj.version}</version>
+        </dependency>
+
+        <!-- The commit journal uses Jackson 2, which Spring Boot 4 no longer brings in. -->
+        <dependency>
+            <groupId>com.fasterxml.jackson.core</groupId>
+            <artifactId>jackson-databind</artifactId>
+            <version>${jackson.version}</version>
         </dependency>
 
         <dependency>

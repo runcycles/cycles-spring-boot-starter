@@ -1,5 +1,28 @@
 # Cycles Protocol v0.1.25 — Client (Spring Boot Starter) Audit
 
+## 2026-12-28 — Spring Boot 4 support (0.3.5)
+
+**Problem.** 0.3.4 does not start in a plain Spring Boot 4 application. The commit journal uses Jackson 2 (`TypeReference`, `ObjectMapper`), which Spring Boot 4's web starters no longer bring in, so it worked only if another library supplied it. `spring-boot-starter-aop` has no Spring Boot 4 release either. Separately, GHSA-qrf8-rpgm-gx6r on `spring-boot-autoconfigure` has no fix in the 3.5 line the starter was built on. It concerns security request matchers that the starter does not use.
+
+**Change.** The starter declares `jackson-databind` 2.21.9 and `aspectjweaver` 1.9.27 directly, drops `spring-boot-starter-aop`, and builds on Spring Boot 4.0.11. Nothing else in that starter is lost: `spring-aop` still arrives with `spring-boot-starter-webflux`, and `AopAutoConfiguration` is in `spring-boot-autoconfigure` on both lines. No production Java code changes and no protocol change.
+
+**One jar for every line.** The new CI job `Spring Boot <version>` compiles once against 4.0.11 and runs those classes on 3.3.13, 3.5.16 and 4.2.1 with the AspectJ and Jackson 2 versions each release manages. The new `CyclesApplicationTest` starts a real application and checks that a denied reservation stops an `@Cycles` method, because the aspect works only if Spring Boot's own auto-configuration enables it. The demo stays on 3.5.16, so CI also compiles a Spring Boot 3 application against the starter.
+
+**Effect on Spring Boot 3 builds.** Resolved with a 3.5.16 application:
+
+| Build | Spring Boot resolved |
+|---|---|
+| Maven, `spring-boot-starter-parent` and BOM (the demo) | 3.5.16 |
+| Gradle, `io.spring.dependency-management` | 3.5.16 |
+| Gradle, `enforcedPlatform(...)` | 3.5.16 |
+| Gradle, `platform(...)` | 4.0.11 |
+| Gradle, no management | 4.0.11 |
+| Maven, no management | mix of 3.5.16 and 4.0.11 |
+
+The README and CHANGELOG describe the last three.
+
+**Verification.** 584 tests pass on 3.3.13, 3.5.16, 4.0.11 and 4.2.1 from the same compiled classes; the 95% coverage gate passes on 4.0.11.
+
 ## 2026-12-09 — Fallback overage policy and undecodable error bodies (0.3.4)
 
 **Fallback events.** `CyclesLifecycleService.buildEventFallbackBody` omitted `overage_policy`, relying on the spec default `ALLOW_IF_AVAILABLE` ("never rejects"). cycles-protocol runtime 0.1.25.19 removed that schema default: an omitted policy now inherits the deepest budget's `commit_overage_policy`, then the tenant's `default_commit_overage_policy`. cycles-server 0.1.25.64 implements it, so against an inherited `REJECT` with insufficient funds the fallback event returned `409 BUDGET_EXCEEDED` and completed spend went unrecorded. New fallback bodies set `overage_policy: ALLOW_IF_AVAILABLE`, matching cycles-spring-ai-starter 0.4.1. Journaled bodies are replayed unchanged, because the event reuses the commit's idempotency key.
