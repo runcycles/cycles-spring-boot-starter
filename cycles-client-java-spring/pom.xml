@@ -58,7 +58,7 @@
              to 4. CI also runs the classes compiled here on every other supported line, with
              the AspectJ and Jackson 2 versions each one manages (see ci.yml). -->
         <spring.boot.version>3.5.16</spring.boot.version>
-        <aspectj.version>1.9.25.1</aspectj.version>
+        <aspectj.version>1.9.27</aspectj.version>
         <!-- Newer than the 2.21.4 that Spring Boot 3.5.16 manages, which has open advisories. -->
         <jackson.version>2.21.9</jackson.version>
     </properties>
