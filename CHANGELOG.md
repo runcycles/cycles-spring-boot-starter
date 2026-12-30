@@ -8,17 +8,23 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
 
 ### Security
 
-- **`jackson-databind` moves from 2.21.9 to 2.21.10**, which fixes
-  CVE-2026-142546, CVE-2026-142547, CVE-2026-150521 and GHSA-268j-6pjg-73vh in
-  Jackson. The new version normally reaches applications whose build does not
-  manage Jackson or uses Gradle's `platform(...)`. A build that enforces Spring
-  Boot's versions keeps the Jackson version of its Spring Boot release, which
-  is 2.21.9 or older today, so override it there:
+- **Jackson 2 moves from 2.21.9 to 2.21.10**, which fixes CVE-2026-142546,
+  CVE-2026-150521 and GHSA-268j-6pjg-73vh in `jackson-databind`, and
+  CVE-2026-142547 in `jackson-core`. The new version normally reaches
+  applications whose build does not manage Jackson or uses Gradle's
+  `platform(...)`. A build that enforces Spring Boot's versions keeps the
+  Jackson version of its Spring Boot release, which is 2.21.9 or older today,
+  so override it there:
   - With `spring-boot-starter-parent` or the `io.spring.dependency-management`
     plugin, set `jackson-bom.version` (Spring Boot 3.5) or
     `jackson-2-bom.version` (Spring Boot 4) to `2.21.10`.
   - With the `spring-boot-dependencies` BOM imported in Maven, import
     `com.fasterxml.jackson:jackson-bom` 2.21.10 before it.
+- **On Spring Boot 4, check Jackson 3 as well.** Spring Boot 4 uses Jackson 3,
+  and 4.0.11, 4.1.4 and 4.2.1 manage 3.1.9. Jackson 3.1.10 fixes the same four
+  issues. Upgrading this starter does not change that version. Set
+  `jackson-bom.version` to `3.1.10`, or import `tools.jackson:jackson-bom`
+  3.1.10 before the Spring Boot BOM.
 
 ### Changed
 

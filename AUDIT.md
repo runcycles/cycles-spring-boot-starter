@@ -1,8 +1,12 @@
 # Cycles Protocol v0.1.25 — Client (Spring Boot Starter) Audit
 
+## 2026-12-30 — Correct the 0.3.6 release notes (no version bump)
+
+The 0.3.6 notes said that `jackson-databind` 2.21.10 fixes all four issues. CVE-2026-142547 is in `jackson-core`, which moves to 2.21.10 together with it, so 0.3.6 brings all four fixes as stated. The notes also left out Jackson 3: Spring Boot 4.0.11, 4.1.4 and 4.2.1 manage 3.1.9, and 3.1.10 fixes the same four issues. The changelog now covers both points, the entry below names the right modules, and the GitHub release notes get the changelog text. Found by the review of cycles-spring-ai-starter #146.
+
 ## 2026-12-29 — Jackson 2.21.10 (0.3.6)
 
-**Change.** `jackson-databind` moves from 2.21.9 to 2.21.10, released on 2026-12-12 with fixes for CVE-2026-142546, CVE-2026-142547, CVE-2026-150521 and GHSA-268j-6pjg-73vh. No production Java code or protocol change.
+**Change.** `jackson-databind` moves from 2.21.9 to 2.21.10, released on 2026-12-12, and brings `jackson-core` 2.21.10. Together they fix CVE-2026-142546, CVE-2026-150521 and GHSA-268j-6pjg-73vh (`jackson-databind`) and CVE-2026-142547 (`jackson-core`). No production Java code or protocol change.
 
 **Why not 2.23.1 (Dependabot #156).** 2.21 is Jackson's long-term support line and the one that Spring Boot 3.5.16, 4.0.11, 4.1.4 and 4.2.1 manage; 2.23 is not long-term, and 2.22 closed when 2.23.0 came out. 2.21.9 and 2.21.10 together carry every security fix listed for 2.23.1. Resolving sample applications showed the cost of 2.23.1: with Gradle's `platform(...)`, Jackson's BOM moved the application's other Jackson 2 modules to 2.23 as well, and an unmanaged Maven application got `jackson-databind` 2.23.1 next to 2.21.4 modules. With the Spring Boot parent or the `io.spring.dependency-management` plugin nothing changed. Dependabot now ignores minor and major Jackson 2 updates; patch updates still come through.
 
