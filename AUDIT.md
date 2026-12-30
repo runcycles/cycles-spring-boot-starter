@@ -1,5 +1,13 @@
 # Cycles Protocol v0.1.25 — Client (Spring Boot Starter) Audit
 
+## 2026-12-29 — Jackson 2.21.10 (0.3.6)
+
+**Change.** `jackson-databind` moves from 2.21.9 to 2.21.10, released on 2026-12-12 with fixes for CVE-2026-142546, CVE-2026-142547, CVE-2026-150521 and GHSA-268j-6pjg-73vh. No production Java code or protocol change.
+
+**Why not 2.23.1 (Dependabot #156).** 2.21 is Jackson's long-term support line and the one that Spring Boot 3.5.16, 4.0.11, 4.1.4 and 4.2.1 manage; 2.23 is not long-term, and 2.22 closed when 2.23.0 came out. 2.21.9 and 2.21.10 together carry every security fix listed for 2.23.1. Resolving sample applications showed the cost of 2.23.1: with Gradle's `platform(...)`, Jackson's BOM moved the application's other Jackson 2 modules to 2.23 as well, and an unmanaged Maven application got `jackson-databind` 2.23.1 next to 2.21.4 modules. With the Spring Boot parent or the `io.spring.dependency-management` plugin nothing changed. Dependabot now ignores minor and major Jackson 2 updates; patch updates still come through.
+
+**Verification.** 584 tests pass with 2.21.10 on Spring Boot 3.3.13, 3.4.13, 3.5.16, 4.0.11, 4.1.4 and 4.2.1, with the 95% coverage gate met on 3.5.16. The CI job `Spring Boot compatibility` keeps using the Jackson version each release manages, so the 2.21.10 runs on the other five lines were made locally. The release also carries `aspectjweaver` 1.9.27 (#157).
+
 ## 2026-12-28 — Spring Boot 4 support (0.3.5)
 
 **Problem.** 0.3.4 does not start in a plain Spring Boot 4 application. The commit journal uses Jackson 2 (`TypeReference`, `ObjectMapper`), which Spring Boot 4's web starters no longer bring in, so it worked only if another library supplied it. `spring-boot-starter-aop` has no Spring Boot 4 release either.

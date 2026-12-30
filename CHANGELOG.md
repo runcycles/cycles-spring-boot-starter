@@ -4,6 +4,29 @@ All notable changes to this project are documented in this file.
 
 The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/).
 
+## [0.3.6] - 2026-12-29
+
+### Security
+
+- **`jackson-databind` moves from 2.21.9 to 2.21.10**, which fixes
+  CVE-2026-142546, CVE-2026-142547, CVE-2026-150521 and GHSA-268j-6pjg-73vh in
+  Jackson. The new version normally reaches applications whose build does not
+  manage Jackson or uses Gradle's `platform(...)`. A build that enforces Spring
+  Boot's versions keeps the Jackson version of its Spring Boot release, which
+  is 2.21.9 or older today, so override it there:
+  - With `spring-boot-starter-parent` or the `io.spring.dependency-management`
+    plugin, set `jackson-bom.version` (Spring Boot 3.5) or
+    `jackson-2-bom.version` (Spring Boot 4) to `2.21.10`.
+  - With the `spring-boot-dependencies` BOM imported in Maven, import
+    `com.fasterxml.jackson:jackson-bom` 2.21.10 before it.
+
+### Changed
+
+- `aspectjweaver` is 1.9.27 instead of 1.9.25.1 where the application does not
+  manage it.
+
+No API, configuration or behavior change in the starter.
+
 ## [0.3.5] - 2026-12-28
 
 ### Fixed

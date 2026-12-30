@@ -13,6 +13,10 @@ updates:
     ignore:
       - dependency-name: "org.springframework.boot:*"
         update-types: ["version-update:semver-major"]
+      # Jackson 2 stays on 2.21, its long-term support line and the one that the
+      # current Spring Boot releases manage. Patch updates still come through.
+      - dependency-name: "com.fasterxml.jackson.core:*"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   # GitHub Actions workflow refs.
   - package-ecosystem: "github-actions"
