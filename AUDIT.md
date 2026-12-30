@@ -2,7 +2,7 @@
 
 ## 2026-12-30 — Correct the 0.3.6 release notes (no version bump)
 
-The 0.3.6 notes said that `jackson-databind` 2.21.10 fixes all four issues. CVE-2026-142547 is in `jackson-core`, which moves to 2.21.10 together with it, so 0.3.6 brings all four fixes as stated. The notes also did not say that Jackson 3.1.9, which Spring Boot 4.0.11, 4.1.4 and 4.2.1 manage, has the same issues. The changelog, the GitHub release and the entry below now say so. Found by the review of cycles-spring-ai-starter #146.
+The 0.3.6 notes said that `jackson-databind` 2.21.10 fixes all four issues. CVE-2026-142547 is in `jackson-core`, which moves to 2.21.10 together with it, so 0.3.6 brings all four fixes as stated. The notes also left out Jackson 3: Spring Boot 4.0.11, 4.1.4 and 4.2.1 manage 3.1.9, and 3.1.10 fixes the same four issues. The changelog now covers both points, the entry below names the right modules, and the GitHub release notes get the changelog text. Found by the review of cycles-spring-ai-starter #146.
 
 ## 2026-12-29 — Jackson 2.21.10 (0.3.6)
 

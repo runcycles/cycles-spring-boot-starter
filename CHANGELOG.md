@@ -21,8 +21,8 @@ The format is based on [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.
   - With the `spring-boot-dependencies` BOM imported in Maven, import
     `com.fasterxml.jackson:jackson-bom` 2.21.10 before it.
 - **On Spring Boot 4, check Jackson 3 as well.** Spring Boot 4 uses Jackson 3,
-  and 4.0.11, 4.1.4 and 4.2.1 manage 3.1.9, which has the same four issues.
-  Upgrading this starter does not change that version. Set
+  and 4.0.11, 4.1.4 and 4.2.1 manage 3.1.9. Jackson 3.1.10 fixes the same four
+  issues. Upgrading this starter does not change that version. Set
   `jackson-bom.version` to `3.1.10`, or import `tools.jackson:jackson-bom`
   3.1.10 before the Spring Boot BOM.
 
